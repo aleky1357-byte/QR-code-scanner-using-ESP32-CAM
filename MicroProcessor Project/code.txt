@@ -15,11 +15,12 @@
 #include <HTTPClient.h>
 
 // Wi-Fi credentials 
-const char* ssid = "LIB-GALQJSL";
-const char* password = "ArhTsXbmzwnW";
+const char* ssid = "Network name goes here";
+const char* password = "Network password goes here";
 
 // Server URL (LocalHost at port 10000)
-const char* serverURL = "http://192.168.40.164:10000/upload";
+//Change the serverURL to whatever IP the server is running on
+const char* serverURL = "http://127.0.0.1:10000/upload";
 
 // Every 3 seconds scan again for a new image
 const int scanInterval = 3000;
