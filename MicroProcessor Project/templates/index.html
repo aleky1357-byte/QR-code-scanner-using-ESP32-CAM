@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>ESP32-CAM QR Scanner</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            color: #333;
+        }
+
+        header {
+            background-color: #172b4d;
+            color: white;
+            text-align: center;
+            padding: 25px;
+        }
+
+        header h1 {
+            margin: 0;
+        }
+
+        header p {
+            margin-bottom: 0;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+        }
+
+        .card {
+            background-color: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px #00000012;
+        }
+
+        /* Received camera image */
+
+        .camera-image {
+            width: 100%;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+
+        .placeholder {
+            background-color: #eeeeee;
+            min-height: 250px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            color: #777;
+        }
+
+        /* Identified object image */
+
+        .object-image-container {
+            text-align: center;
+            padding: 20px;
+            min-height: 250px;
+        }
+
+        .object-image {
+            width: 100%;
+            max-width: 250px;
+            height: 220px;
+            object-fit: contain;
+            margin: auto;
+        }
+
+        #objectPlaceholder {
+            color: #777;
+        }
+
+        /* Scanner status */
+
+        .status {
+            padding: 12px;
+            background-color: #eeeeee;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+
+        .warning {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+
+        .information {
+            line-height: 1.8;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        /* Responsive layout */
+
+        @media (max-width: 700px) {
+
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- Website header -->
+
+    <header>
+
+        <h1>ESP32-CAM QR Scanner</h1>
+
+        <p>Object Identification System</p>
+
+    </header>
+
+
+    <div class="container">
+
+        <!-- Camera image section -->
+
+        <div class="card">
+
+            <h2>Received Camera Image</h2>
+
+            <div id="placeholder" class="placeholder">
+                Waiting for ESP32-CAM...
+            </div>
+
+            <img id="cameraImage"
+                 class="camera-image"
+                 alt="ESP32-CAM capture"
+                 style="display: none;">
+
+            <p>
+                <strong>Last received:</strong>
+                <span id="timestamp">--</span>
+            </p>
+
+        </div>
+
+
+        <!-- Object identification section -->
+
+        <div class="card">
+
+            <h2>Object Identification</h2>
+
+            <div id="status" class="status">
+                Waiting for image
+            </div>
+
+
+            <!-- Identified object image -->
+
+            <div class="object-image-container">
+
+            <img id="objectImage"
+                                  alt="Identified object"
+                 style="display: none;
+                width: 250px;
+                height: 220px;
+                object-fit: contain;
+                margin: 15px auto;">
+
+    <p id="objectPlaceholder">
+        Waiting for object identification...
+    </p>
+
+</div>
+
+
+            <!-- Object information -->
+
+            <div class="information">
+
+                <p>
+                    <strong>QR Code:</strong>
+                    <span id="qrData">--</span>
+                </p>
+
+                <p>
+                    <strong>Object:</strong>
+                    <span id="objectName">--</span>
+                </p>
+
+                <p>
+                    <strong>Category:</strong>
+                    <span id="category">--</span>
+                </p>
+
+                <p>
+                    <strong>Color:</strong>
+                    <span id="color">--</span>
+                </p>
+
+                <p>
+                    <strong>Description:</strong>
+                    <span id="description">--</span>
+                </p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- JavaScript -->
+
+    <script>
+
+        // Store the version of the last received image
+        let lastVersion = -1;
+
+
+        // Function to update the webpage
+        async function updatePage() {
+
+            try {
+
+                // Request latest scan information from Flask
+                const response = await fetch(
+                    "/latest",
+                    { cache: "no-store" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Server response failed");
+                }
+
+                const data = await response.json();
+
+
+                // Display scanner status
+                const status = document.getElementById("status");
+
+                status.textContent = data.status;
+
+                status.className = "status";
+
+
+                // Display received camera image
+                if (data.image_received) {
+
+                    document.getElementById(
+                        "placeholder"
+                    ).style.display = "none";
+
+                    const cameraImage = document.getElementById(
+                        "cameraImage"
+                    );
+
+                    cameraImage.style.display = "block";
+
+
+                    // Update camera image only when a new image arrives
+                    if (data.version !== lastVersion) {
+
+                        cameraImage.src =
+                            "/static/received_image.jpg?t=" +
+                            Date.now();
+
+                        lastVersion = data.version;
+
+                    }
+
+                } else {
+
+                    document.getElementById(
+                        "cameraImage"
+                    ).style.display = "none";
+
+                    document.getElementById(
+                        "placeholder"
+                    ).style.display = "flex";
+
+                    lastVersion = -1;
+
+                }
+
+
+                // Display timestamp
+                document.getElementById(
+                    "timestamp"
+                ).textContent = data.timestamp || "--";
+
+
+                // Display decoded QR code
+                document.getElementById(
+                    "qrData"
+                ).textContent = data.qr_data || "--";
+
+
+                // Check if an object was identified
+                if (data.object) {
+
+                    status.classList.add("success");
+
+
+                    // Display the identified object's image
+                    const objectImage = document.getElementById("objectImage");
+                    const objectPlaceholder = document.getElementById("objectPlaceholder");
+                    const objectImages = {
+                        "APPLE001": "/static/images/apple.jpg",
+                        "ORANGE001": "/static/images/orange.jpg",
+                        "BANANA001": "/static/images/bananas.jpg"
+                    };
+                    const qrCode = String(data.qr_data || "").trim().toUpperCase();
+                    const imagePath = objectImages[qrCode];
+                    if (imagePath) {
+                        const showImage = () => {
+                            objectImage.style.display = "block";
+                            objectPlaceholder.style.display = "none";
+                        };
+                        const showError = () => {
+                            objectImage.style.display = "none";
+                            objectPlaceholder.style.display = "block";
+                            objectPlaceholder.textContent = "Failed to load image: " + imagePath;
+                            console.error("Failed to load image:", imagePath);
+                        };
+                        objectImage.onload = showImage;
+                        objectImage.onerror = showError;
+                        objectImage.alt = data.object.name;
+                        if (objectImage.getAttribute("src") !== imagePath) {
+                            objectImage.style.display = "none";
+                            objectPlaceholder.style.display = "block";
+                            objectPlaceholder.textContent = "Loading object image...";
+                            objectImage.src = imagePath;
+                        } else if (objectImage.complete) {
+                            if (objectImage.naturalWidth > 0) showImage();
+                            else showError();
+                        }
+                    } else {
+                        objectImage.onload = null;
+                        objectImage.onerror = null;
+                        objectImage.removeAttribute("src");
+                        objectImage.style.display = "none";
+                        objectPlaceholder.style.display = "block";
+                        objectPlaceholder.textContent = "No image assigned to: " + qrCode;
+                    }
+
+                    // Display object name
+                    document.getElementById(
+                        "objectName"
+                    ).textContent = data.object.name;
+
+
+                    // Display object category
+                    document.getElementById(
+                        "category"
+                    ).textContent = data.object.category;
+
+
+                    // Display object color
+                    document.getElementById(
+                        "color"
+                    ).textContent = data.object.color;
+
+
+                    // Display object description
+                    document.getElementById(
+                        "description"
+                    ).textContent = data.object.description;
+
+                } else {
+
+                    // Display warning if no object was identified
+                    if (data.image_received) {
+
+                        status.classList.add("warning");
+
+                    }
+
+
+                    // Hide the object image and cancel pending image callbacks
+                    const hiddenImage = document.getElementById("objectImage");
+                    hiddenImage.onload = null;
+                    hiddenImage.onerror = null;
+                    hiddenImage.removeAttribute("src");
+                    hiddenImage.style.display = "none";
+
+                    // Display placeholder message
+                    const placeholder = document.getElementById(
+                        "objectPlaceholder"
+                    );
+
+                    placeholder.style.display = "block";
+
+                    placeholder.textContent = data.image_received
+                        ? "No known object identified."
+                        : "Waiting for object identification...";
+
+
+                    // Clear previous object information
+                    document.getElementById(
+                        "objectName"
+                    ).textContent = "--";
+
+                    document.getElementById(
+                        "category"
+                    ).textContent = "--";
+
+                    document.getElementById(
+                        "color"
+                    ).textContent = "--";
+
+                    document.getElementById(
+                        "description"
+                    ).textContent = "--";
+
+                }
+
+            } catch (error) {
+
+                // Handle server connection errors
+                console.log("Server connection error:", error);
+
+                const status = document.getElementById("status");
+
+                status.textContent = "Server disconnected";
+
+                status.className = "status warning";
+
+            } finally {
+
+                // Check for new images every second
+                setTimeout(updatePage, 1000);
+
+            }
+
+        }
+
+
+        // Start updating the webpage
+        updatePage();
+
+    </script>
+
+</body>
+
+</html>
